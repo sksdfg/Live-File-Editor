@@ -1,8 +1,9 @@
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useRef } from 'react';
 import { useWebSocket } from './hooks/useWebSocket.js';
 import { LineEditor } from './components/LineEditor.jsx';
 import { UserPresence } from './components/UserPresence.jsx';
 import { TagPanel } from './components/TagPanel.jsx';
+import { LockNotification } from './components/LockNotification.jsx';
 import { wsService } from './services/websocket.js';
 
 // ── Login ─────────────────────────────────────────────────────────────────────
@@ -137,10 +138,13 @@ function StatusBar({ status, error, filename }) {
 // ── Editor ────────────────────────────────────────────────────────────────────
 
 function Editor({ fileId, userId, username }) {
+  const linesContainerRef = useRef(null);
+  
   const {
     connectionStatus, file, activeUsers,
     myLocks, myQueuePos, lineQueues,
     error, pendingRenewals, confirmRenewal, denyRenewal,
+    lockNotification, dismissNotification,
   } = useWebSocket(fileId, userId, username);
 
   const myPerms = useMemo(
@@ -150,6 +154,23 @@ function Editor({ fileId, userId, username }) {
 
   const handlePrependLine = useCallback(() => wsService.addLine(-1), []);
 
+  const handleGoToLockedLine = useCallback((lineId) => {
+    if (!linesContainerRef.current) return;
+    
+    // Find the line element and scroll it into view
+    const lineElement = linesContainerRef.current.querySelector(`[data-line-id="${lineId}"]`);
+    if (lineElement) {
+      lineElement.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      // Optional: add a brief highlight effect
+      lineElement.style.animation = 'none';
+      setTimeout(() => {
+        lineElement.style.animation = 'lineHighlight 0.6s ease-out';
+      }, 10);
+    }
+    
+    dismissNotification();
+  }, [dismissNotification]);
+
   if (!file && connectionStatus === 'connected')
     return <div className="loading">Loading file…</div>;
   if (connectionStatus === 'disconnected' && !file)
@@ -157,6 +178,11 @@ function Editor({ fileId, userId, username }) {
 
   return (
     <div className="editor-shell">
+      <LockNotification 
+        notification={lockNotification}
+        onDismiss={dismissNotification}
+        onGoToLine={handleGoToLockedLine}
+      />
       <StatusBar status={connectionStatus} error={error} filename={file?.name} />
 
       <div className="editor-body">
@@ -173,15 +199,15 @@ function Editor({ fileId, userId, username }) {
             </button>
           )}
 
-          <div className="lines-container">
+          <div className="lines-container" ref={linesContainerRef}>
             {(file?.lines || []).map((line) => {
               const queue = lineQueues.get(line.id) || [];
               const queueLength = queue.length;
               const myPos = myQueuePos.get(line.id);
 
               return (
-                <LineEditor
-                  key={line.id}
+                <div key={line.id} data-line-id={line.id}>
+                  <LineEditor
                   line={line}
                   isMine={myLocks.has(line.id)}
                   canForceUnlock={myPerms.canForceUnlock}
@@ -190,7 +216,8 @@ function Editor({ fileId, userId, username }) {
                   onDenyRenewal={denyRenewal}
                   myQueuePosition={myPos}
                   queueLength={queueLength}
-                />
+                  />
+                </div>
               );
             })}
           </div>

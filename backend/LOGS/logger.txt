@@ -301,3 +301,124 @@
 2026/05/31 13:13:23 hub: John left file file-1
 2026/05/31 13:13:48 hub: Alice left file file-1
 2026/05/31 13:13:49 hub: Alice left file file-1
+2026/05/31 13:22:50 server: uploaded file logger.txt to file-1 by John (304 lines)
+2026/05/31 13:22:50 hub: John joined file file-1 (1 total on file)
+2026/05/31 13:22:50 hub: John left file file-1
+2026/05/31 13:22:50 hub: John joined file file-1 (1 total on file)
+2026/05/31 13:22:51 hub: John joined file file-1 (2 total on file)
+2026/05/31 13:22:56 hub: Alice joined file file-1 (3 total on file)
+2026/05/31 13:22:56 hub: Alice left file file-1
+2026/05/31 13:22:56 hub: Alice joined file file-1 (3 total on file)
+2026/05/31 13:22:57 hub: Alice joined file file-1 (4 total on file)
+2026/05/31 13:23:05 hub: John left file file-1
+2026/05/31 13:23:05 hub: John left file file-1
+2026/05/31 13:23:09 hub: Alice joined file file-1 (3 total on file)
+2026/05/31 13:23:10 hub: Alice joined file file-1 (4 total on file)
+2026/05/31 13:23:13 hub: Alice left file file-1
+2026/05/31 13:23:13 hub: Alice left file file-1
+2026/05/31 13:23:19 hub: John joined file file-1 (3 total on file)
+2026/05/31 13:23:19 hub: John left file file-1
+2026/05/31 13:23:19 hub: John joined file file-1 (3 total on file)
+2026/05/31 13:23:20 hub: John joined file file-1 (4 total on file)
+2026/05/31 13:23:24 fm: Alice inserted line at 7 in file file-1
+2026/05/31 13:23:25 fm: Alice granted lock on line 7 in file file-1
+2026/05/31 13:23:47 fm: line 7 updated in file file-1 to v1
+2026/05/31 13:23:48 fm: line 7 unlocked in file file-1 (force=false)
+2026/05/31 13:37:15 fm: John granted lock on line 31 in file file-1
+2026/05/31 13:37:20 fm: line 31 updated in file file-1 to v1
+2026/05/31 13:37:20 fm: line 31 unlocked in file file-1 (force=false)
+2026/05/31 13:37:21 fm: John granted lock on line 31 in file file-1
+2026/05/31 13:37:30 fm: Alice queued for line 31 in file file-1 (position 1)
+2026/05/31 13:37:36 fm: lock expired on line 31 in file file-1 (held by John)
+2026/05/31 13:37:36 fm: queue auto-promoted Alice to lock line 31
+2026/05/31 13:37:36 server: lock expired line 31 file file-1 (promoted=true)
+2026/05/31 13:37:51 fm: line 31 unlocked in file file-1 (force=false)
+2026/05/31 13:38:13 fm: Alice inserted line at 0 in file file-1
+2026/05/31 13:38:15 fm: Alice inserted line at 1 in file file-1
+2026/05/31 13:38:21 fm: Alice removed line at 1 in file file-1
+2026/05/31 13:38:23 fm: Alice granted lock on line 0 in file file-1
+2026/05/31 13:38:34 fm: John queued for line 0 in file file-1 (position 1)
+2026/05/31 13:38:37 fm: line 0 updated in file file-1 to v1
+2026/05/31 13:38:38 fm: queue promoted John to lock line 0 in file file-1
+2026/05/31 13:38:46 fm: line 0 updated in file file-1 to v2
+2026/05/31 13:38:46 fm: line 0 unlocked in file file-1 (force=false)
+2026/05/31 13:41:34 fm: Alice granted lock on line 34 in file file-1
+2026/05/31 13:42:03 fm: line 34 updated in file file-1 to v1
+2026/05/31 13:42:04 fm: line 34 unlocked in file file-1 (force=false)
+2026/05/31 13:43:49 fm: Alice granted lock on line 76 in file file-1
+2026/05/31 13:43:54 fm: John queued for line 76 in file file-1 (position 1)
+2026/05/31 13:44:00 fm: queue promoted John to lock line 76 in file file-1
+2026/05/31 13:44:10 fm: line 76 unlocked in file file-1 (force=false)
+2026/05/31 13:44:16 fm: Alice inserted line at 83 in file file-1
+2026/05/31 13:44:19 fm: Alice removed line at 83 in file file-1
+2026/05/31 13:47:57 ws read error: websocket: close 1005 (no status)
+2026/05/31 13:47:57 hub: Alice left file file-1
+2026/05/31 13:47:57 ws read error: websocket: close 1005 (no status)
+2026/05/31 13:47:57 hub: John left file file-1
+2026/05/31 13:52:30 hub: Alice left file file-1
+2026/05/31 13:52:30 hub: John left file file-1
+2026/05/31 13:52:54 server: uploaded file logger.txt to file-1 by Alice (360 lines)
+2026/05/31 13:52:54 hub: Alice joined file file-1 (1 total on file)
+2026/05/31 13:52:54 hub: Alice left file file-1
+2026/05/31 13:52:54 hub: Alice joined file file-1 (1 total on file)
+2026/05/31 13:52:55 hub: Alice joined file file-1 (2 total on file)
+2026/05/31 13:53:19 hub: John joined file file-1 (3 total on file)
+2026/05/31 13:53:19 hub: John left file file-1
+2026/05/31 13:53:19 hub: John joined file file-1 (3 total on file)
+2026/05/31 13:53:20 hub: John joined file file-1 (4 total on file)
+2026/05/31 13:53:40 fm: Alice granted lock on line 5 in file file-1
+2026/05/31 13:53:42 fm: John queued for line 5 in file file-1 (position 1)
+2026/05/31 13:53:49 fm: queue promoted John to lock line 5 in file file-1
+2026/05/31 13:54:06 fm: lock expired on line 5 in file file-1 (held by John)
+2026/05/31 13:54:06 server: lock expired line 5 file file-1 (promoted=false)
+2026/05/31 13:54:14 fm: John granted lock on line 4 in file file-1
+2026/05/31 13:54:16 fm: Alice queued for line 4 in file file-1 (position 1)
+2026/05/31 13:54:30 fm: queue promoted Alice to lock line 4 in file file-1
+2026/05/31 13:54:44 fm: line 4 unlocked in file file-1 (force=false)
+2026/05/31 13:57:00 fm: Alice removed line at 0 in file file-1
+2026/05/31 13:57:03 fm: John granted lock on line 2 in file file-1
+2026/05/31 13:57:09 fm: line 2 unlocked in file file-1 (force=true)
+2026/05/31 13:57:13 fm: Alice removed line at 2 in file file-1
+2026/05/31 13:59:48 ws read error: websocket: close 1005 (no status)
+2026/05/31 13:59:48 hub: John left file file-1
+2026/05/31 13:59:48 ws read error: websocket: close 1005 (no status)
+2026/05/31 13:59:48 hub: Alice left file file-1
+2026/05/31 14:01:15 hub: John left file file-1
+2026/05/31 14:01:15 hub: Alice left file file-1
+2026/05/31 14:01:28 server: uploaded file logger.txt to file-1 by Alice (388 lines)
+2026/05/31 14:01:28 hub: Alice joined file file-1 (1 total on file)
+2026/05/31 14:01:29 hub: Alice joined file file-1 (2 total on file)
+2026/05/31 14:01:34 hub: John joined file file-1 (3 total on file)
+2026/05/31 14:01:34 hub: John left file file-1
+2026/05/31 14:01:34 hub: John joined file file-1 (3 total on file)
+2026/05/31 14:01:35 hub: John joined file file-1 (4 total on file)
+2026/05/31 14:01:42 fm: Alice granted lock on line 2 in file file-1
+2026/05/31 14:01:44 fm: John queued for line 2 in file file-1 (position 1)
+2026/05/31 14:01:55 fm: queue promoted John to lock line 2 in file file-1
+2026/05/31 14:02:03 fm: line 2 unlocked in file file-1 (force=false)
+2026/05/31 14:02:55 hub: Alice left file file-1
+2026/05/31 14:02:55 hub: Alice left file file-1
+2026/05/31 14:02:58 hub: John left file file-1
+2026/05/31 14:02:58 hub: John left file file-1
+2026/05/31 14:03:05 hub: Alice joined file file-1 (1 total on file)
+2026/05/31 14:03:05 hub: Alice left file file-1
+2026/05/31 14:03:05 hub: Alice joined file file-1 (1 total on file)
+2026/05/31 14:03:06 hub: Alice joined file file-1 (2 total on file)
+2026/05/31 14:03:10 hub: John joined file file-1 (3 total on file)
+2026/05/31 14:03:10 hub: John left file file-1
+2026/05/31 14:03:10 hub: John joined file file-1 (3 total on file)
+2026/05/31 14:03:11 hub: John joined file file-1 (4 total on file)
+2026/05/31 14:03:15 fm: Alice granted lock on line 0 in file file-1
+2026/05/31 14:03:19 fm: John queued for line 0 in file file-1 (position 1)
+2026/05/31 14:03:30 fm: queue promoted John to lock line 0 in file file-1
+2026/05/31 14:03:39 fm: Alice queued for line 0 in file file-1 (position 1)
+2026/05/31 14:03:45 fm: queue promoted Alice to lock line 0 in file file-1
+2026/05/31 14:04:00 fm: lock expired on line 0 in file file-1 (held by Alice)
+2026/05/31 14:04:00 server: lock expired line 0 file file-1 (promoted=false)
+2026/05/31 14:08:32 fm: Alice granted lock on line 21 in file file-1
+2026/05/31 14:08:36 fm: John queued for line 21 in file file-1 (position 1)
+2026/05/31 14:08:47 fm: queue promoted John to lock line 21 in file file-1
+2026/05/31 14:09:03 fm: lock expired on line 21 in file file-1 (held by John)
+2026/05/31 14:09:03 server: lock expired line 21 file file-1 (promoted=false)
+2026/05/31 15:30:56 fm: John granted lock on line 70 in file file-1
+2026/05/31 15:31:07 fm: line 70 unlocked in file file-1 (force=false)

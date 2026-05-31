@@ -779,3 +779,150 @@ html, body, #root {
   opacity: 0.3;
   cursor: not-allowed;
 }
+
+/* ── LOCK NOTIFICATION ──────────────────────────────────────────────────────── */
+
+.lock-notification {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  z-index: 1000;
+  opacity: 0;
+  transform: translateX(400px) scale(0.9);
+  transition: opacity 0.3s ease, transform 0.3s ease;
+  pointer-events: none;
+}
+
+.lock-notification.visible {
+  opacity: 1;
+  transform: translateX(0) scale(1);
+  pointer-events: auto;
+}
+
+.lock-notification.hidden {
+  opacity: 0;
+  transform: translateX(400px) scale(0.9);
+  pointer-events: none;
+}
+
+.lock-notification-content {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: var(--bg-2);
+  border: 2px solid var(--green);
+  border-radius: 8px;
+  padding: 16px;
+  box-shadow: 0 8px 32px rgba(61, 220, 132, 0.2);
+  min-width: 360px;
+  backdrop-filter: blur(10px);
+}
+
+.lock-notification-icon {
+  font-size: 28px;
+  flex-shrink: 0;
+  animation: lockPulse 0.6s ease-in-out;
+}
+
+@keyframes lockPulse {
+  0% {
+    transform: scale(0.5);
+    opacity: 0;
+  }
+  50% {
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.lock-notification-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.lock-notification-title {
+  font-family: var(--mono);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--green);
+  margin-bottom: 4px;
+}
+
+.lock-notification-message {
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--text-1);
+  line-height: 1.4;
+}
+
+.lock-notification-actions {
+  display: flex;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.lock-notification-btn-go {
+  background: var(--green-dim);
+  color: var(--green);
+  border-color: var(--green);
+  padding: 6px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.lock-notification-btn-go:hover {
+  background: rgba(61, 220, 132, 0.25);
+  border-color: var(--green);
+}
+
+.lock-notification-btn-dismiss {
+  background: transparent;
+  color: var(--text-2);
+  border: none;
+  padding: 4px 8px;
+  font-size: 16px;
+  cursor: pointer;
+  transition: color 0.2s;
+}
+
+.lock-notification-btn-dismiss:hover {
+  color: var(--text-0);
+}
+
+@keyframes lineHighlight {
+  0% {
+    background: rgba(61, 220, 132, 0.15) !important;
+  }
+  100% {
+    background: transparent;
+  }
+}
+
+@media (max-width: 600px) {
+  .lock-notification-content {
+    min-width: 280px;
+    padding: 12px;
+  }
+
+  .lock-notification-icon {
+    font-size: 24px;
+  }
+
+  .lock-notification-title {
+    font-size: 13px;
+  }
+
+  .lock-notification-message {
+    font-size: 11px;
+  }
+
+  .lock-notification-btn-go {
+    padding: 4px 8px;
+    font-size: 10px;
+  }
+}
