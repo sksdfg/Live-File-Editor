@@ -85,7 +85,7 @@ function LoginScreen({ onJoin }) {
 
           {/* File upload — optional. If omitted, server uses demo content */}
           <label className="field-label">
-            Upload file <span className="field-optional">(optional)</span>
+            Upload file <span className="field-optional"></span>
           </label>
           <label className="file-drop-zone">
             <input
@@ -139,6 +139,7 @@ function StatusBar({ status, error, filename }) {
 
 function Editor({ fileId, userId, username }) {
   const linesContainerRef = useRef(null);
+  const [expandedLineId, setExpandedLineId] = useState(null); // lazy load: which line's actions are shown
   
   const {
     connectionStatus, file, activeUsers,
@@ -153,6 +154,10 @@ function Editor({ fileId, userId, username }) {
   );
 
   const handlePrependLine = useCallback(() => wsService.addLine(-1), []);
+
+  const handleToggleLineExpand = useCallback((lineId) => {
+    setExpandedLineId((prev) => prev === lineId ? null : lineId);
+  }, []);
 
   const handleGoToLockedLine = useCallback((lineId) => {
     if (!linesContainerRef.current) return;
@@ -204,6 +209,7 @@ function Editor({ fileId, userId, username }) {
               const queue = lineQueues.get(line.id) || [];
               const queueLength = queue.length;
               const myPos = myQueuePos.get(line.id);
+              const isExpanded = expandedLineId === line.id;
 
               return (
                 <div key={line.id} data-line-id={line.id}>
@@ -216,6 +222,8 @@ function Editor({ fileId, userId, username }) {
                   onDenyRenewal={denyRenewal}
                   myQueuePosition={myPos}
                   queueLength={queueLength}
+                  isExpanded={isExpanded}
+                  onToggleExpand={handleToggleLineExpand}
                   />
                 </div>
               );

@@ -688,6 +688,22 @@ html, body, #root {
   border-color: rgba(77, 166, 255, 0.3);
 }
 
+/* Expand button — shown when action buttons are collapsed (lazy load) */
+.btn-expand {
+  background: var(--bg-3);
+  color: var(--text-2);
+  border-color: var(--border);
+  padding: 5px 8px;
+  font-size: 14px;
+  cursor: pointer;
+  transition: color 0.12s, background 0.12s;
+}
+
+.btn-expand:hover {
+  color: var(--text-0);
+  background: var(--border-hi);
+}
+
 /* ── ADD LINE BUTTON (new) ──────────────────────────────────────────────────── */
 
 /* Hovering a line reveals a "+" add-line button anchored to the bottom edge */

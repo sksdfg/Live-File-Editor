@@ -28,6 +28,8 @@ export function LineEditor({
   onDenyRenewal,
   myQueuePosition,   // number | undefined — my position in this line's queue
   queueLength,       // number — total waiters (0 when free or just me holding)
+  isExpanded,        // boolean — true if this line's actions are shown (lazy load)
+  onToggleExpand,    // callback(lineId) — toggle expanded state
 }) {
   const [localContent, setLocalContent] = useState(line.content);
   const [hovered, setHovered] = useState(false);
@@ -115,31 +117,44 @@ export function LineEditor({
         </span>
       )}
 
-      {/* Action buttons */}
-      <div className="line-actions">
-        {isFree && !amWaiting && (
-          <button className="btn btn-lock" onClick={handleLock} title="Lock this line to edit">
-            Lock
+      {/* Action buttons — lazy loaded (only show when expanded or I hold the lock) */}
+      {(isExpanded || isMine) ? (
+        <div className="line-actions">
+          {isFree && !amWaiting && (
+            <button className="btn btn-lock" onClick={handleLock} title="Lock this line to edit">
+              Lock
+            </button>
+          )}
+          {isLockedByOther && !amWaiting && (
+            <button className="btn btn-queue" onClick={handleLock} title="Join the queue for this line">
+              Queue
+            </button>
+          )}
+          {amWaiting && (
+            <span className="queue-waiting-label">Waiting #{myQueuePosition}</span>
+          )}
+          {isLockedByMe && (
+            <>
+              <button className="btn btn-save" onClick={handleSave} title="Save (Ctrl+S)">Save</button>
+              <button className="btn btn-unlock" onClick={handleUnlock} title="Save & unlock (Esc)">Unlock</button>
+            </>
+          )}
+          {isLockedByOther && canForceUnlock && (
+            <button className="btn btn-force" onClick={handleForceUnlock} title="Force release lock">Force</button>
+          )}
+        </div>
+      ) : (
+        /* Collapsed state: show a clickable expand button */
+        <div className="line-actions">
+          <button
+            className="btn btn-expand"
+            onClick={() => onToggleExpand(line.id)}
+            title="Show action buttons"
+          >
+            ⋯
           </button>
-        )}
-        {isLockedByOther && !amWaiting && (
-          <button className="btn btn-queue" onClick={handleLock} title="Join the queue for this line">
-            Queue
-          </button>
-        )}
-        {amWaiting && (
-          <span className="queue-waiting-label">Waiting #{myQueuePosition}</span>
-        )}
-        {isLockedByMe && (
-          <>
-            <button className="btn btn-save" onClick={handleSave} title="Save (Ctrl+S)">Save</button>
-            <button className="btn btn-unlock" onClick={handleUnlock} title="Save & unlock (Esc)">Unlock</button>
-          </>
-        )}
-        {isLockedByOther && canForceUnlock && (
-          <button className="btn btn-force" onClick={handleForceUnlock} title="Force release lock">Force</button>
-        )}
-      </div>
+        </div>
+      )}
 
       {/* Add / Remove line buttons — visible on hover */}
       {hovered && (
