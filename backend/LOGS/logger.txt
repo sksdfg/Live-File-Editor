@@ -422,3 +422,113 @@
 2026/05/31 14:09:03 server: lock expired line 21 file file-1 (promoted=false)
 2026/05/31 15:30:56 fm: John granted lock on line 70 in file file-1
 2026/05/31 15:31:07 fm: line 70 unlocked in file file-1 (force=false)
+2026/05/31 16:02:13 hub: Alice left file file-1
+2026/05/31 16:02:13 hub: Alice left file file-1
+2026/05/31 16:02:18 hub: Alice joined file file-1 (3 total on file)
+2026/05/31 16:02:18 hub: Alice left file file-1
+2026/05/31 16:02:18 hub: Alice joined file file-1 (3 total on file)
+2026/05/31 16:02:19 hub: Alice joined file file-1 (4 total on file)
+2026/05/31 16:02:20 fm: Alice granted lock on line 4 in file file-1
+2026/05/31 16:02:31 fm: line 4 unlocked in file file-1 (force=false)
+2026/05/31 16:02:34 fm: John granted lock on line 4 in file file-1
+2026/05/31 16:02:51 fm: line 4 unlocked in file file-1 (force=true)
+2026/05/31 16:02:58 fm: John granted lock on line 4 in file file-1
+2026/05/31 16:03:05 fm: line 4 unlocked in file file-1 (force=true)
+2026/05/31 16:03:51 fm: lock cleanup worker started (interval=3s)
+2026/05/31 16:03:51 server: listening on :8080
+2026/05/31 16:03:51 server: fatal: listen tcp :8080: bind: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+2026/05/31 16:03:56 fm: lock cleanup worker started (interval=3s)
+2026/05/31 16:03:56 server: listening on :8080
+2026/05/31 16:03:56 server: fatal: listen tcp :8080: bind: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+2026/05/31 16:03:57 fm: lock cleanup worker started (interval=3s)
+2026/05/31 16:03:57 server: listening on :8080
+2026/05/31 16:03:57 server: fatal: listen tcp :8080: bind: Only one usage of each socket address (protocol/network address/port) is normally permitted.
+2026/05/31 16:04:14 fm: John granted lock on line 31 in file file-1
+2026/05/31 16:04:17 fm: Alice granted lock on line 16 in file file-1
+2026/05/31 16:04:20 fm: Alice granted lock on line 9 in file file-1
+2026/05/31 16:04:20 fm: Alice granted lock on line 8 in file file-1
+2026/05/31 16:04:20 fm: Alice granted lock on line 6 in file file-1
+2026/05/31 16:04:21 fm: Alice granted lock on line 3 in file file-1
+2026/05/31 16:04:21 fm: Alice granted lock on line 2 in file file-1
+2026/05/31 16:04:22 fm: Alice granted lock on line 0 in file file-1
+2026/05/31 16:04:23 fm: Alice granted lock on line 1 in file file-1
+2026/05/31 16:04:24 fm: Alice granted lock on line 10 in file file-1
+2026/05/31 16:04:25 fm: Alice granted lock on line 11 in file file-1
+2026/05/31 16:04:25 fm: Alice granted lock on line 12 in file file-1
+2026/05/31 16:04:25 fm: Alice granted lock on line 13 in file file-1
+2026/05/31 16:04:29 fm: John granted lock on line 4 in file file-1
+2026/05/31 16:04:29 fm: John granted lock on line 5 in file file-1
+2026/05/31 16:04:30 fm: lock expired on line 31 in file file-1 (held by John)
+2026/05/31 16:04:30 server: lock expired line 31 file file-1 (promoted=false)
+2026/05/31 16:04:30 fm: John granted lock on line 14 in file file-1
+2026/05/31 16:04:31 fm: John granted lock on line 15 in file file-1
+2026/05/31 16:04:31 fm: John queued for line 13 in file file-1 (position 1)
+2026/05/31 16:04:32 fm: John queued for line 12 in file file-1 (position 1)
+2026/05/31 16:04:33 fm: John queued for line 11 in file file-1 (position 1)
+2026/05/31 16:04:33 fm: lock expired on line 16 in file file-1 (held by Alice)
+2026/05/31 16:04:33 server: lock expired line 16 file file-1 (promoted=false)
+2026/05/31 16:04:33 fm: John queued for line 10 in file file-1 (position 1)
+2026/05/31 16:04:34 fm: John queued for line 9 in file file-1 (position 1)
+2026/05/31 16:04:34 fm: John queued for line 8 in file file-1 (position 1)
+2026/05/31 16:04:36 fm: lock expired on line 3 in file file-1 (held by Alice)
+2026/05/31 16:04:36 fm: lock expired on line 6 in file file-1 (held by Alice)
+2026/05/31 16:04:36 fm: lock expired on line 8 in file file-1 (held by Alice)
+2026/05/31 16:04:36 fm: queue auto-promoted John to lock line 8
+2026/05/31 16:04:36 fm: lock expired on line 9 in file file-1 (held by Alice)
+2026/05/31 16:04:36 fm: queue auto-promoted John to lock line 9
+2026/05/31 16:04:36 server: lock expired line 3 file file-1 (promoted=false)
+2026/05/31 16:04:36 server: lock expired line 6 file file-1 (promoted=false)
+2026/05/31 16:04:36 server: lock expired line 8 file file-1 (promoted=true)
+2026/05/31 16:04:36 server: lock expired line 9 file file-1 (promoted=true)
+2026/05/31 16:04:39 fm: lock expired on line 0 in file file-1 (held by Alice)
+2026/05/31 16:04:39 fm: lock expired on line 1 in file file-1 (held by Alice)
+2026/05/31 16:04:39 fm: lock expired on line 2 in file file-1 (held by Alice)
+2026/05/31 16:04:39 fm: lock expired on line 10 in file file-1 (held by Alice)
+2026/05/31 16:04:39 fm: queue auto-promoted John to lock line 10
+2026/05/31 16:04:39 server: lock expired line 0 file file-1 (promoted=false)
+2026/05/31 16:04:39 server: lock expired line 1 file file-1 (promoted=false)
+2026/05/31 16:04:39 server: lock expired line 2 file file-1 (promoted=false)
+2026/05/31 16:04:39 server: lock expired line 10 file file-1 (promoted=true)
+2026/05/31 16:04:42 fm: lock expired on line 11 in file file-1 (held by Alice)
+2026/05/31 16:04:42 fm: queue auto-promoted John to lock line 11
+2026/05/31 16:04:42 fm: lock expired on line 12 in file file-1 (held by Alice)
+2026/05/31 16:04:42 fm: queue auto-promoted John to lock line 12
+2026/05/31 16:04:42 fm: lock expired on line 13 in file file-1 (held by Alice)
+2026/05/31 16:04:42 fm: queue auto-promoted John to lock line 13
+2026/05/31 16:04:42 server: lock expired line 11 file file-1 (promoted=true)
+2026/05/31 16:04:42 server: lock expired line 12 file file-1 (promoted=true)
+2026/05/31 16:04:42 server: lock expired line 13 file file-1 (promoted=true)
+2026/05/31 16:04:43 fm: line 4 unlocked in file file-1 (force=false)
+2026/05/31 16:04:44 fm: line 5 unlocked in file file-1 (force=false)
+2026/05/31 16:04:45 fm: line 14 unlocked in file file-1 (force=false)
+2026/05/31 16:04:45 fm: line 15 unlocked in file file-1 (force=false)
+2026/05/31 16:04:54 fm: line 8 unlocked in file file-1 (force=true)
+2026/05/31 16:04:54 fm: line 9 unlocked in file file-1 (force=true)
+2026/05/31 16:04:54 fm: lock expired on line 10 in file file-1 (held by John)
+2026/05/31 16:04:54 server: lock expired line 10 file file-1 (promoted=false)
+2026/05/31 16:04:55 fm: line 11 unlocked in file file-1 (force=true)
+2026/05/31 16:04:55 fm: line 12 unlocked in file file-1 (force=true)
+2026/05/31 16:04:56 fm: line 13 unlocked in file file-1 (force=true)
+2026/06/01 19:33:04 fm: John granted lock on line 18 in file file-1
+2026/06/01 19:33:07 fm: Alice granted lock on line 7 in file file-1
+2026/06/01 19:33:10 fm: Alice granted lock on line 17 in file file-1
+2026/06/01 19:33:10 fm: Alice granted lock on line 16 in file file-1
+2026/06/01 19:33:11 fm: Alice granted lock on line 15 in file file-1
+2026/06/01 19:33:15 fm: John queued for line 15 in file file-1 (position 1)
+2026/06/01 19:33:21 fm: line 18 unlocked in file file-1 (force=false)
+2026/06/01 19:33:24 fm: lock expired on line 7 in file file-1 (held by Alice)
+2026/06/01 19:33:24 server: lock expired line 7 file file-1 (promoted=false)
+2026/06/01 19:33:33 fm: line 16 unlocked in file file-1 (force=false)
+2026/06/01 19:33:34 fm: line 17 unlocked in file file-1 (force=false)
+2026/06/01 19:33:54 fm: lock expired on line 15 in file file-1 (held by Alice)
+2026/06/01 19:33:54 fm: queue auto-promoted John to lock line 15
+2026/06/01 19:33:54 server: lock expired line 15 file file-1 (promoted=true)
+2026/06/01 19:34:00 fm: line 15 unlocked in file file-1 (force=false)
+2026/06/01 19:39:08 fm: John granted lock on line 11 in file file-1
+2026/06/01 19:39:12 fm: Alice queued for line 11 in file file-1 (position 1)
+2026/06/01 19:39:15 fm: queue promoted Alice to lock line 11 in file file-1
+2026/06/01 19:39:21 fm: line 11 unlocked in file file-1 (force=false)
+2026/06/01 19:39:23 fm: Alice granted lock on line 11 in file file-1
+2026/06/01 19:39:25 fm: John queued for line 11 in file file-1 (position 1)
+2026/06/01 19:39:35 fm: queue promoted John to lock line 11 in file file-1
+2026/06/01 19:39:45 fm: line 11 unlocked in file file-1 (force=true)
