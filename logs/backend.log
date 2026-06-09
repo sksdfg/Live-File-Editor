@@ -1,0 +1,24 @@
+2026/06/09 09:49:28 fm: lock cleanup worker started (interval=3s)
+2026/06/09 09:49:28 server: FindFile skipped: no file found matching uploads/file-1__v1.0.*
+2026/06/09 09:49:28 server: listening on :8080
+2026/06/09 09:50:15 fm: created file file-1 (GymRoutine.txt) with 184 lines
+2026/06/09 09:50:15 server: uploaded file GymRoutine.txt to file-1 by Alice (184 lines)
+2026/06/09 09:50:15 hub: Alice joined file file-1 (1 total on file)
+2026/06/09 09:50:16 hub: Alice joined file file-1 (2 total on file)
+2026/06/09 09:50:37 hub: John joined file file-1 (3 total on file)
+2026/06/09 09:50:43 hub: John joined file file-1 (4 total on file)
+2026/06/09 09:50:51 fm: John granted lock on line 12 in file file-1
+2026/06/09 09:50:54 fm: line 12 unlocked in file file-1 (force=false)
+2026/06/09 09:51:00 fm: John removed line at 12 in file file-1
+2026/06/09 09:51:05 fm: John removed line at 13 in file file-1
+2026/06/09 09:51:10 fm: John removed line at 15 in file file-1
+2026/06/09 09:51:18 fm: John granted lock on line 0 in file file-1
+2026/06/09 09:51:39 fm: line 0 updated in file file-1 to v1
+2026/06/09 09:51:40 fm: line 0 unlocked in file file-1 (force=false)
+2026/06/09 09:51:42 fm: John granted lock on line 1 in file file-1
+2026/06/09 09:51:50 fm: line 1 updated in file file-1 to v1
+2026/06/09 09:51:50 fm: line 1 unlocked in file file-1 (force=false)
+2026/06/09 09:51:54 hub: John left file file-1
+2026/06/09 09:51:54 hub: John left file file-1
+2026/06/09 09:51:55 hub: Alice left file file-1
+2026/06/09 09:51:55 hub: Alice left file file-1

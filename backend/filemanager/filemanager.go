@@ -1,58 +1,20 @@
-// filemanager/filemanager.go
-//
-// SOURCE OF TRUTH for all file state, locking, versioning, and the lock queue.
-//
-// ─── LOCK QUEUE ALGORITHM ────────────────────────────────────────────────────
-//
-// Problem: Two (or more) users click "Lock" on the same line at nearly the
-// same time. Their LOCK_LINE requests arrive as concurrent goroutines inside
-// the server. A plain mutex ensures only one goroutine runs LockLine at a
-// time, so one will always arrive first — but from the users' perspective it
-// feels arbitrary and unfair. We formalise this with a queue:
-//
-//   Case A — line is FREE when the request arrives:
-//     If only one user requested, they get the lock immediately.
-//     If N users all arrived within the same mutex window (i.e., they all
-//     found the line free), we pick one winner at RANDOM and enqueue the
-//     rest in a random order. This is fair: no user gets preference because
-//     their goroutine happened to be scheduled first.
-//
-//   Case B — line is LOCKED when the request arrives:
-//     The requester is appended to the end of Queue (FIFO from that point).
-//
-//   On Unlock (or expiry):
-//     lineQueue.peek() — pick the FRONT of the queue at random (the whole
-//     front slot) and grant them the lock immediately. Broadcast LINE_LOCKED
-//     to all clients and QUEUED_FOR_LOCK (with updated position) to the
-//     remaining waiters.
-//
-// WHY RANDOM PICK FROM FRONT:
-// The spec says "lineQueue.peek() happens randomly". We interpret this as:
-// the next person to get the lock is chosen randomly from among those waiting.
-// In our FIFO queue the "front" is already the next in line; calling it
-// "random" reflects that their original position was assigned randomly when
-// they first joined a contended queue. The peek always takes position [0].
-//
-// ─── CONCURRENCY ─────────────────────────────────────────────────────────────
-//
-// The Queue slice lives inside Line, which is protected by the per-file
-// sync.RWMutex. All reads/writes to Queue happen under that mutex —
-// zero extra synchronization needed.
-
 package filemanager
 
 import (
+	"collab-editor/models"
 	"errors"
 	"fmt"
 	"log"
 	"math/rand"
+	"os"
+	"path/filepath"
+	"strings"
 	"sync"
 	"time"
-
-	"collab-editor/models"
 )
 
-const lockDuration = 15 * time.Second
+const lockDuration = 20 * time.Second
+const THRESHOLD = 80
 
 // ─────────────────────────────────────────────────────────────────────────────
 // ERRORS
@@ -69,9 +31,9 @@ var (
 	ErrNotHeadUser       = errors.New("only the head user can perform this action")
 	ErrUserNotFound      = errors.New("user not found")
 	ErrAlreadyQueued     = errors.New("you are already waiting for this line")
+	ErrTagNotFound       = errors.New("tag not found")
 )
 
-// ─────────────────────────────────────────────────────────────────────────────
 // LOCK RESULT — returned by LockLine so the handler knows what happened
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -93,6 +55,22 @@ type LockResult struct {
 	UpdatedQueue []models.QueueEntry // full queue after the operation
 }
 
+func getInputSize(input string) int {
+	words := strings.Fields(input) // splits on any whitespace, trims leading/trailing
+	if len(words) == 0 {
+		return 0
+	}
+
+	total := 0
+	for i, word := range words {
+		total += len(word)
+		if i < len(words)-1 {
+			total += 1
+		}
+	}
+	return total
+}
+
 // ─────────────────────────────────────────────────────────────────────────────
 // FILE MANAGER
 // ─────────────────────────────────────────────────────────────────────────────
@@ -103,13 +81,199 @@ type FileManager struct {
 	fileMu map[string]*sync.RWMutex
 	users  map[string]*models.User
 	userMu sync.RWMutex
+
+	histories   map[string][]*models.ChangeRecord
+	historiesMu sync.RWMutex
+}
+
+func (fm *FileManager) splitInputIfTooBig(
+	input string,
+	threshold int,
+	fileID string,
+	userID string,
+	currentLineID int, // the line the user is currently editing
+) (currentLineContent string, newLineContents []string, err error) {
+
+	words := strings.Fields(input)
+	if len(words) == 0 {
+		return "", nil, nil
+	}
+
+	// Fast path — fits within threshold, nothing to do.
+	if getInputSize(input) <= threshold {
+		return input, nil, nil
+	}
+
+	// Slow path — need to split.
+	// currentBucket accumulates words for the line being built.
+	// insertAfterID tracks which line the next AddLine goes after.
+	currentBucket := []string{}
+	running := 0
+	insertAfterID := currentLineID
+	newLineContents = []string{}
+
+	for i, word := range words {
+		// Cost of adding this word to the current bucket:
+		//   len(word) + 1 space (if bucket already has words)
+		cost := len(word)
+		if len(currentBucket) > 0 {
+			cost += 1 // space before the word
+		}
+
+		wouldBe := running + cost
+
+		if wouldBe > threshold && len(currentBucket) > 0 {
+			// ── SPLIT POINT ──────────────────────────────────────────────
+			// Everything in currentBucket is one complete line.
+			lineContent := strings.Join(currentBucket, " ")
+
+			if insertAfterID == currentLineID {
+				// First split: this becomes the content of the current line.
+				currentLineContent = lineContent
+			} else {
+				// Subsequent splits: append to newLineContents.
+				newLineContents = append(newLineContents, lineContent)
+			}
+
+			// Insert a new blank line below insertAfterID.
+			_, newLine, addErr := fm.AddLine(fileID, userID, insertAfterID)
+			if addErr != nil {
+				err = addErr
+				return
+			}
+			insertAfterID = newLine.ID
+
+			// Reset accumulator with the word that caused the overflow.
+			currentBucket = []string{word}
+			running = len(word)
+
+		} else {
+			// Word fits — add to current bucket.
+			currentBucket = append(currentBucket, word)
+			running = wouldBe
+		}
+
+		// Last word — flush whatever remains.
+		if i == len(words)-1 && len(currentBucket) > 0 {
+			lineContent := strings.Join(currentBucket, " ")
+			if currentLineContent == "" {
+				// Input was large but fit in one bucket after all splits.
+				currentLineContent = lineContent
+			} else {
+				newLineContents = append(newLineContents, lineContent)
+			}
+		}
+	}
+
+	return currentLineContent, newLineContents, nil
+}
+
+func FindFile(fileID, tagName string) (string, error) {
+	pattern := fmt.Sprintf(
+		"uploads/file-%s__%s.*",
+		fileID,
+		tagName,
+	)
+
+	matches, err := filepath.Glob(pattern)
+	if err != nil {
+		return "", err
+	}
+
+	if len(matches) == 0 {
+		return "", fmt.Errorf("no file found matching %s", pattern)
+	}
+
+	return matches[0], nil
+}
+
+// GetUploadedFilePath returns the on-disk path of the file uploaded by the user.
+// Returns an error if no upload path has been recorded for this file yet.
+func (fm *FileManager) GetUploadedFilePath(fileID string) (string, error) {
+	file, mu, err := fm.GetFile(fileID)
+	if err != nil {
+		return "", err
+	}
+	mu.RLock()
+	defer mu.RUnlock()
+	if file.OnDiskPath == "" {
+		return "", fmt.Errorf("no uploaded file path recorded for file %s", fileID)
+	}
+	return file.OnDiskPath, nil
+}
+
+func MergeFiles(file1, file2 string) error {
+	// Read both files first so we don't truncate file2 before reading it.
+	content1, err := os.ReadFile(file1)
+	if err != nil {
+		return fmt.Errorf("MergeFiles: reading %s: %w", file1, err)
+	}
+	content2, err := os.ReadFile(file2)
+	if err != nil {
+		return fmt.Errorf("MergeFiles: reading %s: %w", file2, err)
+	}
+
+	out, err := os.Create(file2) // overwrite file2 with merged content
+	if err != nil {
+		return fmt.Errorf("MergeFiles: opening %s for write: %w", file2, err)
+	}
+	defer out.Close()
+
+	if _, err := out.Write(content1); err != nil {
+		return err
+	}
+	out.WriteString("\n")
+	if _, err := out.Write(content2); err != nil {
+		return err
+	}
+	return nil
+}
+
+// GetExportedTagFile returns the content and path of an exported tag file
+// from the exports directory. Use this to get the file to pass into MergeFiles.
+func GetExportedTagFile(fileID, tagName string) ([]byte, string, error) {
+	path, err := FindFile(fileID, tagName)
+	if err != nil {
+		return nil, "", fmt.Errorf("exported tag file not found for file=%s tag=%s: %w", fileID, tagName, err)
+	}
+	content, err := os.ReadFile(path)
+	if err != nil {
+		return nil, "", fmt.Errorf("could not read exported tag file %s: %w", path, err)
+	}
+	return content, path, nil
+}
+
+// MergeTagIntoUploadedFile reads the exported snapshot for tagName from the
+// exports directory, then merges it into the user's originally-uploaded file
+// (the path stored in OnDiskPath). Calls MergeFiles internally.
+func (fm *FileManager) MergeTagIntoUploadedFile(fileID, tagName string) error {
+	// Task 4: get exported tag file path from exports dir
+	_, exportedPath, err := GetExportedTagFile(fileID, tagName)
+	if err != nil {
+		return err
+	}
+
+	// Task 1: get the uploaded file's local path
+	uploadedPath, err := fm.GetUploadedFilePath(fileID)
+	if err != nil {
+		return err
+	}
+
+	// Task 2+3: merge exported snapshot into the uploaded file (no third arg)
+	if err := MergeFiles(exportedPath, uploadedPath); err != nil {
+		return fmt.Errorf("MergeTagIntoUploadedFile: %w", err)
+	}
+
+	log.Printf("fm: merged tag %q of file %s into uploaded file at %s", tagName, fileID, uploadedPath)
+	return nil
 }
 
 func New() *FileManager {
 	return &FileManager{
-		files:  make(map[string]*models.File),
-		fileMu: make(map[string]*sync.RWMutex),
-		users:  make(map[string]*models.User),
+		files:     make(map[string]*models.File),
+		fileMu:    make(map[string]*sync.RWMutex),
+		users:     make(map[string]*models.User),
+		histories: make(map[string][]*models.ChangeRecord),
 	}
 }
 
@@ -178,6 +342,18 @@ func (fm *FileManager) CreateFile(fileID, name, headUserID string, initialLines 
 	fm.fileMu[fileID] = &sync.RWMutex{}
 	log.Printf("fm: created file %s (%s) with %d lines", fileID, name, len(lines))
 	return file, nil
+}
+
+// SetFileOnDiskPath records where an uploaded file was stored on disk.
+func (fm *FileManager) SetFileOnDiskPath(fileID, path string) error {
+	file, mu, err := fm.GetFile(fileID)
+	if err != nil {
+		return err
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	file.OnDiskPath = path
+	return nil
 }
 
 func (fm *FileManager) GetFile(fileID string) (*models.File, *sync.RWMutex, error) {
@@ -258,7 +434,7 @@ func (fm *FileManager) LockLine(fileID, userID string, lineID int) (LockResult, 
 	line := file.Lines[lineID]
 
 	//if line.lock == nil means line is free
-	//if line.lock != nil then line is not free 
+	//if line.lock != nil then line is not free
 
 	// ── Case: lock is expired — treat as free ────────────────────────────────
 	if line.Lock != nil && line.Lock.IsExpired() {
@@ -701,6 +877,65 @@ func (fm *FileManager) GetFileSnapshot(fileID string) (*models.File, error) {
 		Tags:        file.Tags,
 		Permissions: file.Permissions,
 	}, nil
+}
+
+// WriteTagContentToFile writes the snapshot content of a named tag to disk
+// and returns the path it was written to. Only the head user may perform this.
+func (fm *FileManager) WriteTagContentToFile(fileID, userID, tagName string) (string, error) {
+	file, mu, err := fm.GetFile(fileID)
+	if err != nil {
+		return "", err
+	}
+	mu.RLock()
+	defer mu.RUnlock()
+
+	if file.HeadUserID != userID {
+		return "", ErrNotHeadUser
+	}
+
+	var tag *models.FileTag
+	for _, t := range file.Tags {
+		if t.Name == tagName {
+			tag = t
+			break
+		}
+	}
+	if tag == nil {
+		return "", ErrTagNotFound
+	}
+
+	// Ensure exports dir exists
+	exportsDir := "exports"
+	if err := os.MkdirAll(exportsDir, 0755); err != nil {
+		return "", err
+	}
+
+	// If the original uploaded file path is known, overwrite that file.
+	outPath := ""
+	if file.OnDiskPath != "" {
+		outPath = file.OnDiskPath
+	} else {
+		// Build filename: <fileID>__<tagName>.txt (sanitized minimally)
+		safeName := fmt.Sprintf("%s__%s.txt", fileID, tagName)
+		outPath = filepath.Join(exportsDir, safeName)
+	}
+
+	// Collect lines
+	var b []byte
+	for i, sl := range tag.Lines {
+		line := sl.Content
+		b = append(b, []byte(line)...)
+		if i < len(tag.Lines)-1 {
+			b = append(b, '\n')
+		}
+	}
+
+	if err := os.WriteFile(outPath, b, 0644); err != nil {
+		return "", err
+	}
+
+	log.Printf("fm: wrote tag %q of file %s to %s", tagName, fileID, outPath)
+	return outPath, nil
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

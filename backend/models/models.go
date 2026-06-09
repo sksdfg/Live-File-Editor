@@ -30,10 +30,6 @@ func ReaderPermission() Permission {
 	return Permission{CanRead: true}
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// LINE LOCK + QUEUE
-// ─────────────────────────────────────────────────────────────────────────────
-
 type LineLock struct {
 	LockedBy  string    `json:"lockedBy"`
 	Username  string    `json:"username"`
@@ -44,8 +40,7 @@ func (l *LineLock) IsExpired() bool {
 	return time.Now().After(l.ExpiresAt)
 }
 
-// QueueEntry is one waiter in the per-line lock queue.
-// Position is 1-based (1 = next in line after current holder).
+// QueueEntry represents a waiter in the per-line lock queue.
 type QueueEntry struct {
 	UserID   string `json:"userId"`
 	Username string `json:"username"`
@@ -53,17 +48,14 @@ type QueueEntry struct {
 }
 
 // Line is a single editable row within a file.
-//
-// Queue holds users waiting for the lock in FIFO order with random
-// selection at grant time (see filemanager.LockLine for the algorithm).
-// Queue is part of the authoritative server state — clients receive it
-// in INIT and LOCK_QUEUE_UPDATE events so they can show position badges.
 type Line struct {
-	ID      int          `json:"id"`
-	Content string       `json:"content"`
-	Version int          `json:"version"`
-	Lock    *LineLock    `json:"lock"`
-	Queue   []QueueEntry `json:"queue"` // waiters; empty when no contention
+	ID              int          `json:"id"`
+	Content         string       `json:"content"`
+	Version         int          `json:"version"`
+	Lock            *LineLock    `json:"lock"`
+	Queue           []QueueEntry `json:"queue"` // waiters; empty when no contention
+	OriginalContent string       `json:"-"`     // never sent to client; used for diff
+
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -76,6 +68,7 @@ type File struct {
 	HeadUserID  string                `json:"headUserId"`
 	Lines       []*Line               `json:"lines"`
 	Tags        []*FileTag            `json:"tags"`
+	OnDiskPath  string                `json:"onDiskPath,omitempty"`
 	Permissions map[string]Permission `json:"permissions"`
 }
 
@@ -114,6 +107,8 @@ const (
 	EvtRenewLock   EventType = "RENEW_LOCK"
 	EvtAddLine     EventType = "ADD_LINE"
 	EvtRemoveLine  EventType = "REMOVE_LINE"
+	// Tag write request (client -> server)
+	EvtWriteTagToFile EventType = "WRITE_TAG_TO_FILE"
 
 	// Server → Client
 	EvtLineLocked      EventType = "LINE_LOCKED"
@@ -129,6 +124,7 @@ const (
 	EvtLockQueueUpdate EventType = "LOCK_QUEUE_UPDATE" //broadcast queue state to all
 	EvtLineAdded       EventType = "LINE_ADDED"        //broadcast when line is inserted
 	EvtLineRemoved     EventType = "LINE_REMOVED"      //broadcast when line is removed
+	EvtTagWritten      EventType = "TAG_WRITTEN"
 )
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -140,6 +136,34 @@ type Event struct {
 	FileID  string      `json:"fileId"`
 	UserID  string      `json:"userId"`
 	Payload interface{} `json:"payload"`
+}
+
+type ChangeRecord struct {
+	LineID     int       `json:"lineId"`
+	UserID     string    `json:"userId"`
+	Username   string    `json:"username"`
+	Timestamp  time.Time `json:"timestamp"`
+	OldContent string    `json:"oldContent"` // what was there before
+	NewContent string    `json:"newContent"` // what the user wrote
+	Version    int       `json:"version"`    // the version this produced
+}
+
+type ReviewDecision struct {
+	LineID int  `json:"lineId"`
+	Keep   bool `json:"keep"` // true = keep newContent, false = revert to oldContent
+}
+
+// PayloadHistory is returned by GET /history.
+type PayloadHistory struct {
+	FileID  string          `json:"fileId"`
+	Changes []*ChangeRecord `json:"changes"`
+}
+
+// PayloadApplyReview is the POST /applyReview request body.
+type PayloadApplyReview struct {
+	FileID    string           `json:"fileId"`
+	TagName   string           `json:"tagName"`
+	Decisions []ReviewDecision `json:"decisions"`
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -158,6 +182,15 @@ type PayloadUpdateLine struct {
 
 type PayloadCreateTag struct {
 	TagName string `json:"tagName"`
+}
+
+type PayloadWriteTagToFile struct {
+	TagName string `json:"tagName"`
+}
+
+type PayloadTagWritten struct {
+	TagName string `json:"tagName"`
+	Path    string `json:"path"`
 }
 
 type PayloadInviteUser struct {

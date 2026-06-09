@@ -1,16 +1,4 @@
-// src/hooks/useWebSocket.js
-//
-// Central state manager. All server events drive React state.
-//
-// NEW STATE:
-//   lineQueues  — Map<lineId, QueueEntry[]>  — who is waiting per line
-//   myQueuePos  — Map<lineId, number>        — my position in each queue I'm in
-//
-// NEW EVENT HANDLERS:
-//   QUEUED_FOR_LOCK   — I didn't win; record my queue position
-//   LOCK_QUEUE_UPDATE — broadcast queue state; update lineQueues for all clients
-//   LINE_ADDED        — server inserted a new line; replace full line array
-
+// useWebSocket hook: central state manager for server events
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { wsService } from '../services/websocket.js';
 

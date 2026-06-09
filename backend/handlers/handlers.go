@@ -10,6 +10,8 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -83,8 +85,8 @@ func (s *Server) handleFileUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Parse multipart form — 10MB max
-	if err := r.ParseMultipartForm(10 << 20); err != nil {
+	// Parse multipart form — 50MB max
+	if err := r.ParseMultipartForm(50 << 20); err != nil {
 		log.Printf("server: upload parse error: %v", err)
 		http.Error(w, "file too large", http.StatusBadRequest)
 		return
@@ -119,11 +121,28 @@ func (s *Server) handleFileUpload(w http.ResponseWriter, r *http.Request) {
 	// Split into lines — preserve blank lines
 	lines := strings.Split(strings.ReplaceAll(string(raw), "\r\n", "\n"), "\n")
 
+	// Create the in-memory file representation
 	_, err = s.FM.CreateFile(fileID, filename, userID, lines)
 	if err != nil {
 		log.Printf("server: upload create file error: %v", err)
 		http.Error(w, "create file error", http.StatusInternalServerError)
 		return
+	}
+
+	// Persist the original uploaded bytes to disk under uploads/
+	uploadsDir := "uploads"
+	if err := os.MkdirAll(uploadsDir, 0755); err != nil {
+		log.Printf("server: unable to create uploads dir: %v", err)
+	} else {
+		outPath := filepath.Join(uploadsDir, fmt.Sprintf("%s__%s", fileID, filename))
+		if err := os.WriteFile(outPath, raw, 0644); err != nil {
+			log.Printf("server: unable to write uploaded file: %v", err)
+		} else {
+			// Record the on-disk path so tag writes can overwrite the original file
+			if err := s.FM.SetFileOnDiskPath(fileID, outPath); err != nil {
+				log.Printf("server: unable to set file on-disk path: %v", err)
+			}
+		}
 	}
 
 	log.Printf("server: uploaded file %s to %s by %s (%d lines)", filename, fileID, userID, len(lines))
@@ -306,6 +325,14 @@ func (s *Server) handleEvent(client *hub.Client, data []byte) {
 		}
 		s.handleCreateTag(client, fileID, userID, p.TagName)
 
+	case models.EvtWriteTagToFile:
+		var p models.PayloadWriteTagToFile
+		if err := json.Unmarshal(raw.Payload, &p); err != nil {
+			s.sendError(client, "PARSE_ERROR", err.Error())
+			return
+		}
+		s.handleWriteTagToFile(client, fileID, userID, p.TagName)
+
 	case models.EvtInviteUser:
 		var p models.PayloadInviteUser
 		if err := json.Unmarshal(raw.Payload, &p); err != nil {
@@ -482,6 +509,25 @@ func (s *Server) handleCreateTag(client *hub.Client, fileID, userID, tagName str
 		Type:    models.EvtTagCreated,
 		FileID:  fileID,
 		Payload: models.PayloadTagCreated{Tag: tag},
+	})
+}
+
+// handleWriteTagToFile writes the content of a named tag to disk and
+// responds with TAG_WRITTEN on success (or an error event on failure).
+func (s *Server) handleWriteTagToFile(client *hub.Client, fileID, userID, tagName string) {
+	path, err := s.FM.WriteTagContentToFile(fileID, userID, tagName)
+	if err != nil {
+		s.sendError(client, "WRITE_TAG_FAILED", err.Error())
+		return
+	}
+
+	s.Hub.BroadcastEvent(fileID, nil, models.Event{
+		Type:   models.EvtTagWritten,
+		FileID: fileID,
+		Payload: models.PayloadTagWritten{
+			TagName: tagName,
+			Path:    path,
+		},
 	})
 }
 

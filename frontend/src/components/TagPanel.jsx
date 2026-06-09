@@ -29,6 +29,7 @@ export function TagPanel({ file, myUserId }) {
       {isHead && (
         <div className="tag-create">
           <input
+            id="tag-create-input"
             className="input"
             value={tagName}
             onChange={(e) => setTagName(e.target.value)}
@@ -59,6 +60,15 @@ export function TagPanel({ file, myUserId }) {
               >
                 {viewingTag?.name === tag.name ? 'Hide' : 'View'}
               </button>
+              {isHead && (
+                <button
+                  className="btn btn-write"
+                  onClick={() => wsService.writeTagToFile(tag.name)}
+                  title="Write tag content to disk"
+                >
+                  Save
+                </button>
+              )}
             </div>
 
             {viewingTag?.name === tag.name && (
