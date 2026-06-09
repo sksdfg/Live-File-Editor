@@ -1,16 +1,4 @@
-// src/hooks/useWebSocket.js
-//
-// Central state manager. All server events drive React state.
-//
-// NEW STATE:
-//   lineQueues  — Map<lineId, QueueEntry[]>  — who is waiting per line
-//   myQueuePos  — Map<lineId, number>        — my position in each queue I'm in
-//
-// NEW EVENT HANDLERS:
-//   QUEUED_FOR_LOCK   — I didn't win; record my queue position
-//   LOCK_QUEUE_UPDATE — broadcast queue state; update lineQueues for all clients
-//   LINE_ADDED        — server inserted a new line; replace full line array
-
+// useWebSocket hook: central state manager for server events
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { wsService } from '../services/websocket.js';
 
@@ -22,6 +10,8 @@ export function useWebSocket(fileId, userId, username) {
   const [myQueuePos, setMyQueuePos] = useState(new Map());   // lineId → my queue pos
   const [lineQueues, setLineQueues] = useState(new Map());   // lineId → QueueEntry[]
   const [error, setError] = useState(null);
+  const [lockNotification, setLockNotification] = useState(null); // {lineId, message}
+  const queuedRef = useRef(new Set()); // track lines where *I* am queued
 
   const lockTimers    = useRef({});
   const [pendingRenewals, setPendingRenewals] = useState(new Set());
@@ -114,10 +104,19 @@ export function useWebSocket(fileId, userId, username) {
           lock: { lockedBy, username: lockedByName, expiresAt: new Date(Date.now() + 15000).toISOString() },
         }));
         if (lockedBy === userId) {
+          const wasQueued = queuedRef.current.has(lineId);
           setMyLocks((prev) => new Set([...prev, lineId]));
           // If I was in the queue, I'm no longer queued.
           setMyQueuePos((prev) => { const n = new Map(prev); n.delete(lineId); return n; });
+          // Clear queued marker for this line
+          queuedRef.current.delete(lineId);
           scheduleLockPrompt(lineId);
+
+          // Show notification if I was promoted from queue
+          if (wasQueued) {
+            console.log('[WS] promoted from queue to lock on line', lineId);
+            setLockNotification({ lineId });
+          }
         }
       }),
 
@@ -147,7 +146,9 @@ export function useWebSocket(fileId, userId, username) {
       // Sent ONLY to me when I requested a locked line and was enqueued.
       wsService.on('QUEUED_FOR_LOCK', (evt) => {
         const { lineId, position } = evt.payload;
-        setMyQueuePos((prev) => { const n = new Map(prev); n.set(lineId, position); return n; });
+  setMyQueuePos((prev) => { const n = new Map(prev); n.set(lineId, position); return n; });
+  // Mark that I am queued for this line
+  queuedRef.current.add(lineId);
       }),
 
       // ── LOCK_QUEUE_UPDATE ─────────────────────────────────────────────────
@@ -155,7 +156,10 @@ export function useWebSocket(fileId, userId, username) {
       // This is how every client knows how many people are waiting.
       wsService.on('LOCK_QUEUE_UPDATE', (evt) => {
         const { lineId, queue } = evt.payload;
-        applyQueueUpdate(lineId, queue);
+  applyQueueUpdate(lineId, queue);
+  // Keep queuedRef in sync: if I'm present in queue, mark it; otherwise clear
+  const iAmInQueue = (queue || []).find((e) => e.userId === userId);
+  if (iAmInQueue) queuedRef.current.add(lineId); else queuedRef.current.delete(lineId);
       }),
 
       // ── LINE_ADDED ────────────────────────────────────────────────────────
@@ -226,5 +230,7 @@ export function useWebSocket(fileId, userId, username) {
     pendingRenewals,
     confirmRenewal,
     denyRenewal,
+    lockNotification,
+    dismissNotification: () => setLockNotification(null),
   };
 }

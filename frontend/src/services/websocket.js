@@ -164,6 +164,10 @@ export class WebSocketService {
     this.send('CREATE_TAG', { tagName });
   }
 
+  writeTagToFile(tagName) {
+    this.send('WRITE_TAG_TO_FILE', { tagName });
+  }
+
   inviteUser(username, role) {
     this.send('INVITE_USER', { username, role });
   }

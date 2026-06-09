@@ -1,21 +1,4 @@
-// src/components/LineEditor.jsx
-//
-// Renders one line with:
-//  - Editable textarea (only when I hold the lock)
-//  - Lock / Unlock / Save buttons
-//  - "Locked by <user>" badge for lines held by others
-//  - Queue badge: "You are #N in queue" when I'm waiting
-//  - Queue depth indicator: "N waiting" visible to all clients
-//  - Lock renewal prompt (12 s before 15 s expiry)
-//  - "+ Line" button (appears on hover) to insert a new blank line below
-//
-// QUEUE DISPLAY RULES:
-//  - If I hold the lock          → amber "✏️ editing" badge
-//  - If another holds and I wait → blue "#N in queue" badge
-//  - If another holds (no wait)  → red "🔒 username" badge
-//  - If there are waiters        → grey "N in queue" pill (visible to all)
-//  - If line is free             → Lock button
-
+// LineEditor: renders a single editable line and its action buttons
 import React, { useState, useEffect, useCallback } from 'react';
 import { wsService } from '../services/websocket.js';
 
@@ -28,14 +11,50 @@ export function LineEditor({
   onDenyRenewal,
   myQueuePosition,   // number | undefined — my position in this line's queue
   queueLength,       // number — total waiters (0 when free or just me holding)
+  isExpanded,        // boolean — true if this line's actions are shown (lazy load)
+  onToggleExpand,    // callback(lineId) — toggle expanded state
 }) {
   const [localContent, setLocalContent] = useState(line.content);
   const [hovered, setHovered] = useState(false);
+  // 'yes' | 'no' — which renewal button is currently highlighted
+  const [renewalFocus, setRenewalFocus] = useState('yes');
 
   // Sync content when server pushes an update (while I don't hold the lock).
   useEffect(() => {
     if (!isMine) setLocalContent(line.content);
   }, [line.content, isMine]);
+
+  // ── Renewal prompt keyboard navigation ─────────────────────────────────────
+  // Only active while the prompt is visible. Cleans up automatically when it
+  // closes. Arrow Left → highlight "Yes", Arrow Right → highlight "No",
+  // Enter → call the highlighted action.
+  useEffect(() => {
+    const showingPrompt = pendingRenewal && isMine;
+    if (!showingPrompt) return;
+
+    // Reset to 'yes' each time the prompt opens.
+    setRenewalFocus('yes');
+
+    const handleKey = (e) => {
+      if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        setRenewalFocus('yes');
+      } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        setRenewalFocus('no');
+      } else if (e.key === 'Enter') {
+        e.preventDefault();
+        if (renewalFocus === 'yes') {
+          onConfirmRenewal(line.id);
+        } else {
+          onDenyRenewal(line.id);
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, [pendingRenewal, isMine, renewalFocus, line.id, onConfirmRenewal, onDenyRenewal]);
 
   const isLockedByOther = line.lock !== null && !isMine;
   const isLockedByMe    = line.lock !== null && isMine;
@@ -67,6 +86,13 @@ export function LineEditor({
     if (e.key === 'Escape') { setLocalContent(line.content); wsService.unlockLine(line.id); }
   }, [handleSave, line.content, line.id]);
 
+  const handleLineClick = useCallback((e) => {
+    const target = e.target;
+    if (target.tagName === 'BUTTON') return;
+    if (target.tagName === 'TEXTAREA') return;
+    onToggleExpand(line.id);
+  }, [line.id, onToggleExpand]);
+
   return (
     <div
       className={[
@@ -75,8 +101,10 @@ export function LineEditor({
         isLockedByMe    ? 'line-locked-mine'  : '',
         amWaiting       ? 'line-queued'       : '',
       ].join(' ')}
+      onClick={handleLineClick}
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
+      style={{ cursor: 'pointer' }}
     >
       {/* Line number */}
       <span className="line-number">{line.id + 1}</span>
@@ -115,52 +143,60 @@ export function LineEditor({
         </span>
       )}
 
-      {/* Action buttons */}
-      <div className="line-actions">
-        {isFree && !amWaiting && (
-          <button className="btn btn-lock" onClick={handleLock} title="Lock this line to edit">
-            Lock
-          </button>
-        )}
-        {isLockedByOther && !amWaiting && (
-          <button className="btn btn-queue" onClick={handleLock} title="Join the queue for this line">
-            Queue
-          </button>
-        )}
-        {amWaiting && (
-          <span className="queue-waiting-label">Waiting #{myQueuePosition}</span>
-        )}
-        {isLockedByMe && (
-          <>
-            <button className="btn btn-save" onClick={handleSave} title="Save (Ctrl+S)">Save</button>
-            <button className="btn btn-unlock" onClick={handleUnlock} title="Save & unlock (Esc)">Unlock</button>
-          </>
-        )}
-        {isLockedByOther && canForceUnlock && (
-          <button className="btn btn-force" onClick={handleForceUnlock} title="Force release lock">Force</button>
-        )}
-      </div>
+      {/* Action buttons — lazy loaded (only show when expanded or I hold the lock) */}
+      {(isExpanded || isMine) && (
+        <div className="line-actions">
+          {isFree && !amWaiting && (
+            <button className="btn btn-lock" onClick={handleLock} title="Lock this line to edit (Ctrl+L)">
+              Lock
+            </button>
+          )}
+          {isLockedByOther && !amWaiting && (
+            <button className="btn btn-queue" onClick={handleLock} title="Join the queue for this line (Ctrl+Q)">
+              Queue
+            </button>
+          )}
+          {amWaiting && (
+            <span className="queue-waiting-label">Waiting #{myQueuePosition}</span>
+          )}
+          {isLockedByMe && (
+            <>
+              <button className="btn btn-save" onClick={handleSave} title="Save (Ctrl+S)">Save</button>
+              <button className="btn btn-unlock" onClick={handleUnlock} title="Save & unlock (Ctrl+U)">Unlock</button>
+            </>
+          )}
+          {isLockedByOther && canForceUnlock && (
+            <button className="btn btn-force" onClick={handleForceUnlock} title="Force release lock">Force</button>
+          )}
+        </div>
+      )}
 
-      {/* Add / Remove line buttons — visible on hover */}
+      {/* Add / Remove / Expand line buttons — visible on hover */}
       {hovered && (
         <div className="line-hover-actions">
           <button
             className="btn-add-line"
             onClick={handleAddLine}
-            title={`Insert line after ${line.id + 1}`}
+            title={`Insert line after ${line.id + 1} (Ctrl+A)`}
           >
             +
           </button>
 
-          {/* '-' is disabled while the line is locked by anyone —
-              you shouldn't be able to delete a line someone is editing */}
           <button
             className="btn-remove-line"
             onClick={handleRemoveLine}
             disabled={line.lock !== null}
-            title={line.lock ? 'Cannot remove a locked line' : `Remove line ${line.id + 1}`}
+            title={line.lock ? 'Cannot remove a locked line' : `Remove line ${line.id + 1} (Ctrl+R)`}
           >
             −
+          </button>
+
+          <button
+            className="btn-expand-line"
+            onClick={() => onToggleExpand(line.id)}
+            title={isExpanded ? 'Hide action buttons (Ctrl+E)' : 'Show action buttons (Ctrl+E)'}
+          >
+            ⋯
           </button>
         </div>
       )}
@@ -169,8 +205,18 @@ export function LineEditor({
       {pendingRenewal && isLockedByMe && (
         <div className="renewal-prompt">
           <span>Still editing this line?</span>
-          <button className="btn btn-yes" onClick={() => onConfirmRenewal(line.id)}>Yes, keep lock</button>
-          <button className="btn btn-no"  onClick={() => onDenyRenewal(line.id)}>No, release</button>
+          <button
+            className={`btn btn-yes${renewalFocus === 'yes' ? ' renewal-focused' : ''}`}
+            onClick={() => onConfirmRenewal(line.id)}
+          >
+            Yes, keep lock
+          </button>
+          <button
+            className={`btn btn-no${renewalFocus === 'no' ? ' renewal-focused' : ''}`}
+            onClick={() => onDenyRenewal(line.id)}
+          >
+            No, release
+          </button>
         </div>
       )}
     </div>

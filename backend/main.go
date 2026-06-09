@@ -1,24 +1,7 @@
-// main.go
-//
-// Entry point for the collaborative editor backend.
-//
-// STARTUP SEQUENCE:
-// 1. Create FileManager (owns all file state and mutexes)
-// 2. Create Hub (owns WebSocket client registry)
-// 3. Start Hub.Run() goroutine (event loop for client register/unregister/broadcast)
-// 4. Create Server (wires FM + Hub, starts cleanup worker goroutine)
-// 5. Register HTTP routes
-// 6. Listen and serve
-//
-// At this point the system has:
-//   - 1 hub goroutine (channel-based client map management)
-//   - 1 lock cleanup goroutine (ticker-based expiry sweep)
-//   - 1 expired-lock broadcast goroutine
-//   - N*2 goroutines per connected client (readPump + writePump)
-
 package main
 
 import (
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -34,20 +17,15 @@ func main() {
 		port = "8080"
 	}
 
-	// Ensure all backend logs go to backend/LOGS/logger.txt (append).
-	// We open the file here at startup and set the standard logger to write
-	// to it so all existing log.Printf calls across the codebase are
-	// redirected without further changes.
+	// Write logs to BOTH the log file AND stderr so crashes are always visible
+	// in the terminal, even when the log file is open.
 	logPath := "LOGS/logger.txt"
 	f, err := os.OpenFile(logPath, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0644)
 	if err != nil {
-		// If opening the file fails, continue and let the logger write to stderr.
 		log.Printf("server: unable to open log file %s: %v", logPath, err)
 	} else {
-		log.SetOutput(f)
-		// Keep the file open for the lifetime of the process so logs continue
-		// to stream there. Not deferring f.Close() because the server runs
-		// indefinitely; the OS will close it on process exit.
+		// Tee: every log line goes to both the file and stderr.
+		log.SetOutput(io.MultiWriter(f, os.Stderr))
 	}
 
 	fm := filemanager.New()
@@ -58,6 +36,18 @@ func main() {
 
 	mux := http.NewServeMux()
 	srv.RegisterRoutes(mux)
+
+	// ── Optional startup merge (non-fatal) ────────────────────────────────────
+	// If the exported tag file doesn't exist yet, just log and move on —
+	// don't crash the server on startup.
+	filePath, errInFilePath := filemanager.FindFile("1", "v1.0")
+	if errInFilePath != nil {
+		log.Printf("server: FindFile skipped: %v", errInFilePath)
+	} else {
+		if mergeErr := filemanager.MergeFiles(filePath, "LOGS/test.txt"); mergeErr != nil {
+			log.Printf("server: MergeFiles failed: %v", mergeErr)
+		}
+	}
 
 	// CORS middleware — allow the Vite dev server.
 	handler := corsMiddleware(mux)
