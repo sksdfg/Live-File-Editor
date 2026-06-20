@@ -1,0 +1,57 @@
+# docker-compose.yml
+# Place this at the project root — one level above backend/ and frontend/
+#
+# Services:
+#   backend   → Go server on :8080 (internal), mapped to host :8080
+#   frontend  → Nginx on :80   (internal), mapped to host :3000
+#
+# Nginx proxies all /ws and /api requests to the backend service.
+# Containers talk to each other using service names on the "app-network".
+#
+# Access the app: http://localhost:3000
+
+version: "3.9"
+
+services:
+
+  # ── Go backend ──────────────────────────────────────────────────────────────
+  backend:
+    build:
+      context: ./backend        # Docker uses backend/ as the build context
+      dockerfile: Dockerfile    # backend/Dockerfile
+    container_name: collab-editor-backend
+    ports:
+      - "8080:8080"             # host:container — exposes API directly too
+    environment:
+      - PORT=8080
+    networks:
+      - app-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:8080/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
+
+  # ── React frontend (nginx) ───────────────────────────────────────────────────
+  frontend:
+    build:
+      context: ./frontend       # Docker uses frontend/ as the build context
+      dockerfile: Dockerfile    # frontend/Dockerfile
+    container_name: collab-editor-frontend
+    ports:
+      - "3000:80"               # access app at http://localhost:3000
+    depends_on:
+      backend:
+        condition: service_healthy   # wait until backend passes healthcheck
+    networks:
+      - app-network
+    restart: unless-stopped
+
+# ── Shared network ─────────────────────────────────────────────────────────────
+# Both containers join this network so frontend nginx can resolve
+# "backend" as a hostname (http://backend:8080).
+networks:
+  app-network:
+    driver: bridge
